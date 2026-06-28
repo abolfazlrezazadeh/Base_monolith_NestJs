@@ -1,0 +1,328 @@
+{
+  "info": {
+    "name": "Dezhban API",
+    "description": "# Dezhban Security Auditor API\n\nBase URL: `http://localhost:3000/api`\n\n## Auth Flow\n1. `POST /auth/signup` — create account\n2. `POST /auth/signin` — login, get `accessToken` + `refreshToken`\n3. Use `accessToken` as `Authorization: Bearer <token>` for protected routes\n4. `POST /auth/refresh` — when access token expires, send `refreshToken` to get a new pair\n5. `POST /auth/logout` — revokes refresh token\n\n**Access token** expires in 15 minutes.\n**Refresh token** expires in 7 days.\n\n---\n\n## Response Envelope (all responses use this wrapper)\n\n```typescript\n// Every successful response is wrapped in:\ninterface ApiSuccessResponse<T> {\n  success: true;\n  data: T;\n  timestamp: string;  // ISO 8601\n}\n\n// Every error response is wrapped in:\ninterface ApiErrorResponse {\n  success: false;\n  statusCode: number;       // HTTP status code\n  message: string[];         // Always an array, even for single errors\n  timestamp: string;         // ISO 8601\n  path: string;              // The request URL\n}\n\n// Validation errors (400 Bad Request):\n// `message` contains one entry per invalid field, e.g.:\n// [\"email must be an email\", \"password must be longer than or equal to 6 characters\"]\n```\n\n### Success Example\n```json\n{\n  \"success\": true,\n  \"data\": { ... },\n  \"timestamp\": \"2026-05-26T08:00:00.000Z\"\n}\n```\n\n### Error Example\n```json\n{\n  \"success\": false,\n  \"statusCode\": 401,\n  \"message\": [\"Invalid credentials\"],\n  \"timestamp\": \"2026-05-26T08:00:00.000Z\",\n  \"path\": \"/api/auth/signin\"\n}\n```",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "_exporter_id": "dezhban-backend"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{accessToken}}",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://localhost:3000/api"
+    },
+    {
+      "key": "accessToken",
+      "value": ""
+    },
+    {
+      "key": "refreshToken",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "Auth",
+      "description": "Authentication endpoints — signup, signin, refresh, logout",
+      "item": [
+        {
+          "name": "Sign Up",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "    const json = pm.response.json();",
+                  "    pm.collectionVariables.set('accessToken', json.data.accessToken);",
+                  "    pm.collectionVariables.set('refreshToken', json.data.refreshToken);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"user@example.com\",\n  \"password\": \"securePassword123\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{base_url}}/auth/signup",
+              "host": ["{{base_url}}"],
+              "path": ["auth", "signup"]
+            },
+            "description": "### Request\n\n**Endpoint:** `POST /api/auth/signup`\n\n**Auth:** Public (no token required)\n\n**Input Type:** `SignupDto`\n```typescript\ninterface SignupDto {\n  email: string;    // valid email format\n  password: string; // min 6 characters\n}\n```\n\n### Response (201 Created)\n\n**Output Type:** `AuthResponse`\n```typescript\ninterface AuthResponse {\n  accessToken: string;   // JWT, expires in 15m\n  refreshToken: string;  // JWT, expires in 7d\n  user: {\n    id: string;\n    email: string;\n  };\n}\n```\n\n### Error Responses\n\n**Type:** `ApiErrorResponse`\n```typescript\ninterface ApiErrorResponse {\n  success: false;\n  statusCode: number;\n  message: string[];\n  timestamp: string;\n  path: string;\n}\n```\n\n| Status | Condition | `message` example |\n|--------|-----------|-------------------|\n| `409 Conflict` | Email already registered | `[\"Email already registered\"]` |\n| `400 Bad Request` | Validation error (invalid email, password too short) | `[\"email must be an email\", \"password must be longer than or equal to 6 characters\"]` |"
+          },
+          "response": [
+            {
+              "name": "Success",
+              "status": "Created",
+              "code": 201,
+              "header": [
+                { "key": "Content-Type", "value": "application/json" }
+              ],
+              "body": "{\n  \"success\": true,\n  \"data\": {\n    \"accessToken\": \"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...\",\n    \"refreshToken\": \"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...\",\n    \"user\": {\n      \"id\": \"665f1a2b3c4d5e6f7a8b9c0d\",\n      \"email\": \"user@example.com\"\n    }\n  },\n  \"timestamp\": \"2026-05-26T08:00:00.000Z\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Sign In",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "    const json = pm.response.json();",
+                  "    pm.collectionVariables.set('accessToken', json.data.accessToken);",
+                  "    pm.collectionVariables.set('refreshToken', json.data.refreshToken);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"user@example.com\",\n  \"password\": \"securePassword123\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{base_url}}/auth/signin",
+              "host": ["{{base_url}}"],
+              "path": ["auth", "signin"]
+            },
+            "description": "### Request\n\n**Endpoint:** `POST /api/auth/signin`\n\n**Auth:** Public (no token required)\n\n**Input Type:** `SigninDto`\n```typescript\ninterface SigninDto {\n  email: string;    // valid email format\n  password: string; // min 6 characters\n}\n```\n\n### Response (200 OK)\n\n**Output Type:** `AuthResponse`\n```typescript\ninterface AuthResponse {\n  accessToken: string;   // JWT, expires in 15m\n  refreshToken: string;  // JWT, expires in 7d\n  user: {\n    id: string;\n    email: string;\n  };\n}\n```\n\n### Error Responses\n\n**Type:** `ApiErrorResponse`\n```typescript\ninterface ApiErrorResponse {\n  success: false;\n  statusCode: number;\n  message: string[];\n  timestamp: string;\n  path: string;\n}\n```\n\n| Status | Condition | `message` example |\n|--------|-----------|-------------------|\n| `401 Unauthorized` | Invalid email or password | `[\"Invalid credentials\"]` |\n| `400 Bad Request` | Validation error | `[\"email must be an email\", \"password must be longer than or equal to 6 characters\"]` |"
+          },
+          "response": [
+            {
+              "name": "Success",
+              "status": "OK",
+              "code": 200,
+              "header": [
+                { "key": "Content-Type", "value": "application/json" }
+              ],
+              "body": "{\n  \"success\": true,\n  \"data\": {\n    \"accessToken\": \"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...\",\n    \"refreshToken\": \"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...\",\n    \"user\": {\n      \"id\": \"665f1a2b3c4d5e6f7a8b9c0d\",\n      \"email\": \"user@example.com\"\n    }\n  },\n  \"timestamp\": \"2026-05-26T08:00:00.000Z\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Refresh Token",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "    const json = pm.response.json();",
+                  "    pm.collectionVariables.set('accessToken', json.data.accessToken);",
+                  "    pm.collectionVariables.set('refreshToken', json.data.refreshToken);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"refreshToken\": \"{{refreshToken}}\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{base_url}}/auth/refresh",
+              "host": ["{{base_url}}"],
+              "path": ["auth", "refresh"]
+            },
+            "description": "### Request\n\n**Endpoint:** `POST /api/auth/refresh`\n\n**Auth:** Public (uses the refresh token from the body, not the Authorization header)\n\n**Input Type:** `RefreshDto`\n```typescript\ninterface RefreshDto {\n  refreshToken: string;  // the refresh token received from signup/signin\n}\n```\n\n### Response (200 OK)\n\nReturns a new access + refresh token pair. The old refresh token is invalidated.\n\n**Output Type:** `AuthResponse`\n```typescript\ninterface AuthResponse {\n  accessToken: string;   // new JWT, expires in 15m\n  refreshToken: string;  // new JWT, expires in 7d\n  user: {\n    id: string;\n    email: string;\n  };\n}\n```\n\n### Error Responses\n\n**Type:** `ApiErrorResponse`\n```typescript\ninterface ApiErrorResponse {\n  success: false;\n  statusCode: number;\n  message: string[];\n  timestamp: string;\n  path: string;\n}\n```\n\n| Status | Condition | `message` example |\n|--------|-----------|-------------------|\n| `401 Unauthorized` | Invalid, expired, or revoked refresh token | `[\"Invalid or expired refresh token\"]` |\n| `400 Bad Request` | Missing or invalid `refreshToken` field | `[\"refreshToken must be a string\"]` |"
+          },
+          "response": [
+            {
+              "name": "Success",
+              "status": "OK",
+              "code": 200,
+              "header": [
+                { "key": "Content-Type", "value": "application/json" }
+              ],
+              "body": "{\n  \"success\": true,\n  \"data\": {\n    \"accessToken\": \"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...\",\n    \"refreshToken\": \"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...\",\n    \"user\": {\n      \"id\": \"665f1a2b3c4d5e6f7a8b9c0d\",\n      \"email\": \"user@example.com\"\n    }\n  },\n  \"timestamp\": \"2026-05-26T08:00:00.000Z\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Logout",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "    pm.collectionVariables.set('accessToken', '');",
+                  "    pm.collectionVariables.set('refreshToken', '');",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{base_url}}/auth/logout",
+              "host": ["{{base_url}}"],
+              "path": ["auth", "logout"]
+            },
+            "description": "### Request\n\n**Endpoint:** `POST /api/auth/logout`\n\n**Auth:** JWT required (`Authorization: Bearer <accessToken>`)\n\n**Input:** None (empty body)\n\n### Response (200 OK)\n\n**Output Type:** `LogoutResponse`\n```typescript\ninterface LogoutResponse {\n  message: string;\n}\n```\n\nRevokes the refresh token in the database. The access token will still be valid until it expires naturally.\n\n### Error Responses\n\n**Type:** `ApiErrorResponse`\n```typescript\ninterface ApiErrorResponse {\n  success: false;\n  statusCode: number;\n  message: string[];\n  timestamp: string;\n  path: string;\n}\n```\n\n| Status | Condition | `message` example |\n|--------|-----------|-------------------|\n| `401 Unauthorized` | Missing or invalid access token | `[\"Authentication required\"]` |\n| `401 Unauthorized` | Expired access token | `[\"Unauthorized\"]` |"
+          },
+          "response": [
+            {
+              "name": "Success",
+              "status": "OK",
+              "code": 200,
+              "header": [
+                { "key": "Content-Type", "value": "application/json" }
+              ],
+              "body": "{\n  \"success\": true,\n  \"data\": {\n    \"message\": \"Logged out successfully\"\n  },\n  \"timestamp\": \"2026-05-26T08:00:00.000Z\"\n}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "User",
+      "description": "User profile management — view, update profile, upload avatar",
+      "item": [
+        {
+          "name": "Get Profile",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/user/profile",
+              "host": ["{{base_url}}"],
+              "path": ["user", "profile"]
+            },
+            "description": "### Request\n\n**Endpoint:** `GET /api/user/profile`\n\n**Auth:** JWT required (`Authorization: Bearer <accessToken>`)\n\n**Input:** None\n\n### Response (200 OK)\n\n**Output Type:** `UserProfile`\n```typescript\ninterface UserProfile {\n  id: string;\n  email: string;\n  username?: string;\n  jobPosition?: string;\n  avatarUrl?: string;\n  createdAt: string;\n  updatedAt: string;\n}\n```\n\n### Error Responses\n\n**Type:** `ApiErrorResponse`\n\n| Status | Condition |\n|--------|-----------|\n| `401 Unauthorized` | Missing or invalid access token |"
+          },
+          "response": [
+            {
+              "name": "Success",
+              "status": "OK",
+              "code": 200,
+              "header": [
+                { "key": "Content-Type", "value": "application/json" }
+              ],
+              "body": "{\n  \"success\": true,\n  \"data\": {\n    \"id\": \"665f1a2b3c4d5e6f7a8b9c0d\",\n    \"email\": \"user@example.com\",\n    \"username\": \"johndoe\",\n    \"jobPosition\": \"Security Engineer\",\n    \"avatarUrl\": \"/uploads/avatars/avatar-665f1a2b.jpg\",\n    \"createdAt\": \"2026-05-26T08:00:00.000Z\",\n    \"updatedAt\": \"2026-05-26T08:00:00.000Z\"\n  },\n  \"timestamp\": \"2026-05-26T08:00:00.000Z\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Update Profile",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"johndoe\",\n  \"jobPosition\": \"Security Engineer\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{base_url}}/user/profile",
+              "host": ["{{base_url}}"],
+              "path": ["user", "profile"]
+            },
+            "description": "### Request\n\n**Endpoint:** `PATCH /api/user/profile`\n\n**Auth:** JWT required (`Authorization: Bearer <accessToken>`)\n\n**Input Type:** `UpdateProfileDto`\n```typescript\ninterface UpdateProfileDto {\n  username?: string;     // optional, min 3 characters\n  jobPosition?: string;  // optional\n}\n```\n\n### Response (200 OK)\n\n**Output Type:** `UserProfile`\n\n### Error Responses\n\n**Type:** `ApiErrorResponse`\n\n| Status | Condition |\n|--------|-----------|\n| `401 Unauthorized` | Missing or invalid access token |\n| `400 Bad Request` | Validation error (username too short, etc.) |"
+          },
+          "response": [
+            {
+              "name": "Success",
+              "status": "OK",
+              "code": 200,
+              "header": [
+                { "key": "Content-Type", "value": "application/json" }
+              ],
+              "body": "{\n  \"success\": true,\n  \"data\": {\n    \"id\": \"665f1a2b3c4d5e6f7a8b9c0d\",\n    \"email\": \"user@example.com\",\n    \"username\": \"johndoe_updated\",\n    \"jobPosition\": \"Senior Security Engineer\",\n    \"avatarUrl\": \"/uploads/avatars/avatar-665f1a2b.jpg\",\n    \"createdAt\": \"2026-05-26T08:00:00.000Z\",\n    \"updatedAt\": \"2026-05-26T08:10:00.000Z\"\n  },\n  \"timestamp\": \"2026-05-26T08:10:00.000Z\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Upload Avatar",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "avatar",
+                  "type": "file",
+                  "src": "",
+                  "description": "Image file (JPEG, PNG, GIF). Max size depends on server config."
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{base_url}}/user/avatar",
+              "host": ["{{base_url}}"],
+              "path": ["user", "avatar"]
+            },
+            "description": "### Request\n\n**Endpoint:** `POST /api/user/avatar`\n\n**Auth:** JWT required (`Authorization: Bearer <accessToken>`)\n\n**Content-Type:** `multipart/form-data`\n\n**Input:**\n- `avatar` — file field (image)\n\n### Response (200 OK)\n\n**Output Type:** `AvatarResponse`\n```typescript\ninterface AvatarResponse {\n  avatarUrl: string;  // URL to the uploaded avatar\n}\n```\n\n### Error Responses\n\n**Type:** `ApiErrorResponse`\n\n| Status | Condition |\n|--------|-----------|\n| `401 Unauthorized` | Missing or invalid access token |\n| `400 Bad Request` | No file uploaded or invalid file type |"
+          },
+          "response": [
+            {
+              "name": "Success",
+              "status": "OK",
+              "code": 200,
+              "header": [
+                { "key": "Content-Type", "value": "application/json" }
+              ],
+              "body": "{\n  \"success\": true,\n  \"data\": {\n    \"avatarUrl\": \"/uploads/avatars/avatar-665f1a2b.jpg\"\n  },\n  \"timestamp\": \"2026-05-26T08:10:00.000Z\"\n}"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
